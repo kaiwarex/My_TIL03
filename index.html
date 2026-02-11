@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ajax実装サンプル</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            background: #f5f5f5;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 8px;
+            padding: 30px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 30px;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #555;
+            font-weight: 500;
+        }
+
+        input[type="text"],
+        input[type="number"] {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+
+        input:focus {
+            outline: none;
+            border-color: #4CAF50;
+        }
+
+        .btn {
+            background: #4CAF50;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: background 0.3s;
+        }
+
+        .btn:hover {
+            background: #45a049;
+        }
+
+        .btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+
+        .loading {
+            display: none;
+            margin-top: 20px;
+            padding: 15px;
+            background: #e3f2fd;
+            border-left: 4px solid #2196F3;
+            border-radius: 4px;
+        }
+
+        .loading.show {
+            display: block;
+        }
+
+        .result {
+            margin-top: 20px;
+            padding: 20px;
+            background: #f9f9f9;
+            border-radius: 4px;
+            display: none;
+        }
+
+        .result.show {
+            display: block;
+        }
+
+        .error {
+            background: #ffebee;
+            border-left: 4px solid #f44336;
+            color: #c62828;
+        }
+
+        .success {
+            background: #e8f5e9;
+            border-left: 4px solid #4CAF50;
+        }
+
+        .data-item {
+            padding: 10px 0;
+            border-bottom: 1px solid #eee;
+        }
+
+        .data-item:last-child {
+            border-bottom: none;
+        }
+
+        .data-label {
+            font-weight: 600;
+            color: #666;
+            margin-right: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Ajax通信サンプル</h1>
+        
+        <!-- GET リクエスト例 -->
+        <section>
+            <h2>GETリクエスト</h2>
+            <div class="form-group">
+                <label for="userId">ユーザーID</label>
+                <input type="number" id="userId" placeholder="1-10の数字を入力" value="1">
+            </div>
+            <button class="btn" id="getBtn">データを取得</button>
+        </section>
+
+        <hr style="margin: 30px 0; border: none; border-top: 1px solid #eee;">
+
+        <!-- POST リクエスト例 -->
+        <section>
+            <h2>POSTリクエスト</h2>
+            <div class="form-group">
+                <label for="title">タイトル</label>
+                <input type="text" id="title" placeholder="タイトルを入力">
+            </div>
+            <div class="form-group">
+                <label for="body">本文</label>
+                <input type="text" id="body" placeholder="本文を入力">
+            </div>
+            <button class="btn" id="postBtn">データを送信</button>
+        </section>
+
+        <!-- ローディング表示 -->
+        <div class="loading" id="loading">
+            <strong>通信中...</strong>
+        </div>
+
+        <!-- 結果表示エリア -->
+        <div class="result" id="result"></div>
+    </div>
+
+    <script>
+        // ===================================
+        // XHR を使った GET リクエスト
+        // ===================================
+        function ajaxGet(url, callback) {
+            const xhr = new XMLHttpRequest();
+            
+            // リクエストの初期化
+            xhr.open('GET', url, true);
+            
+            // レスポンスタイプの設定（JSONを扱う場合）
+            xhr.responseType = 'json';
+            
+            // リクエストヘッダーの設定
+            xhr.setRequestHeader('Content-Type', 'application/json');
+            
+            // 状態変化時の処理
+            xhr.onreadystatechange = function() {
+                if (xhr.readyState === 4) { // 完了
+                    if (xhr.status === 200) {
+                        // 成功
+                        callback(null, xhr.response);
+                    } else {
+                        // エラー
+                        callback(new Error(`HTTP Error: ${xhr.status}`), null);
+                    }
+                }
+            };
+            
+            // エラーハンドリング
+            xhr.onerror = function() {
+                callback(new Error('ネットワークエラーが発生しました'), null);
+            };
+            
+            // タイムアウト設定（オプション）
+            xhr.timeout = 5000;
+            xhr.ontimeout = function() {
+                callback(new Error('リクエストがタイムアウトしました'), null);
+            };
+            
+            // リクエスト送信
+            xhr.send();
+        }
+
+        // ===================================
+        // XHR を使った POST リクエスト
+        // ===================================
+        function ajaxPost(url, data, callback) {
+            const xhr = new XMLHttpRequest();
+            
+            xhr.open('POST', url, true);
+            xhr.responseType = 'json';
+            xhr.setRequestHeader('Content-Type', 'application/json');
+            
+            xhr.onreadystatechange = function() {
+                if (xhr.readyState === 4) {
+                    if (xhr.status === 200 || xhr.status === 201) {
+                        callback(null, xhr.response);
+                    } else {
+                        callback(new Error(`HTTP Error: ${xhr.status}`), null);
+                    }
+                }
+            };
+            
+            xhr.onerror = function() {
+                callback(new Error('ネットワークエラーが発生しました'), null);
+            };
+            
+            xhr.timeout = 5000;
+            xhr.ontimeout = function() {
+                callback(new Error('リクエストがタイムアウトしました'), null);
+            };
+            
+            // JSONデータを文字列化して送信
+            xhr.send(JSON.stringify(data));
+        }
+
+        // ===================================
+        // UI更新用のヘルパー関数
+        // ===================================
+        function showLoading() {
+            document.getElementById('loading').classList.add('show');
+            document.getElementById('result').classList.remove('show');
+        }
+
+        function hideLoading() {
+            document.getElementById('loading').classList.remove('show');
+        }
+
+        function showResult(html, isError = false) {
+            const resultDiv = document.getElementById('result');
+            resultDiv.innerHTML = html;
+            resultDiv.classList.add('show');
+            if (isError) {
+                resultDiv.classList.add('error');
+                resultDiv.classList.remove('success');
+            } else {
+                resultDiv.classList.add('success');
+                resultDiv.classList.remove('error');
+            }
+        }
+
+        // ===================================
+        // GETボタンのイベントリスナー
+        // ===================================
+        document.getElementById('getBtn').addEventListener('click', function() {
+            const userId = document.getElementById('userId').value;
+            
+            if (!userId) {
+                alert('ユーザーIDを入力してください');
+                return;
+            }
+
+            showLoading();
+            
+            // JSONPlaceholder APIを使用（テスト用の無料API）
+            const url = `https://jsonplaceholder.typicode.com/users/${userId}`;
+            
+            ajaxGet(url, function(error, data) {
+                hideLoading();
+                
+                if (error) {
+                    showResult(`
+                        <h3>エラーが発生しました</h3>
+                        <p>${error.message}</p>
+                    `, true);
+                } else {
+                    showResult(`
+                        <h3>取得成功！</h3>
+                        <div class="data-item">
+                            <span class="data-label">ID:</span>${data.id}
+                        </div>
+                        <div class="data-item">
+                            <span class="data-label">名前:</span>${data.name}
+                        </div>
+                        <div class="data-item">
+                            <span class="data-label">ユーザー名:</span>${data.username}
+                        </div>
+                        <div class="data-item">
+                            <span class="data-label">メール:</span>${data.email}
+                        </div>
+                        <div class="data-item">
+                            <span class="data-label">都市:</span>${data.address.city}
+                        </div>
+                    `);
+                }
+            });
+        });
+
+        // ===================================
+        // POSTボタンのイベントリスナー
+        // ===================================
+        document.getElementById('postBtn').addEventListener('click', function() {
+            const title = document.getElementById('title').value;
+            const body = document.getElementById('body').value;
+            
+            if (!title || !body) {
+                alert('タイトルと本文を入力してください');
+                return;
+            }
+
+            showLoading();
+            
+            const url = 'https://jsonplaceholder.typicode.com/posts';
+            const postData = {
+                title: title,
+                body: body,
+                userId: 1
+            };
+            
+            ajaxPost(url, postData, function(error, data) {
+                hideLoading();
+                
+                if (error) {
+                    showResult(`
+                        <h3>エラーが発生しました</h3>
+                        <p>${error.message}</p>
+                    `, true);
+                } else {
+                    showResult(`
+                        <h3>送信成功！</h3>
+                        <div class="data-item">
+                            <span class="data-label">作成されたID:</span>${data.id}
+                        </div>
+                        <div class="data-item">
+                            <span class="data-label">タイトル:</span>${data.title}
+                        </div>
+                        <div class="data-item">
+                            <span class="data-label">本文:</span>${data.body}
+                        </div>
+                    `);
+                }
+            });
+        });
+    </script>
+</body>
+</html>
